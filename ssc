@@ -1,4 +1,351 @@
--- Tempel di GenerousUI.lua, tepat di atas baris "return Library"
+-- GenerousUI: glass hitam-abu, tab, card, toggle, slider, dropdown, stats, tema
+local TweenService = game:GetService("TweenService")
+local UIS = game:GetService("UserInputService")
+local Players = game:GetService("Players")
+
+local Lucide
+pcall(function()
+	Lucide = loadstring(game:HttpGet("https://raw.githubusercontent.com/deividcomsono/lucide-roblox-direct/refs/heads/main/source.lua"))()
+end)
+
+local rgb = Color3.fromRGB
+local WHITE, DIM = rgb(255, 255, 255), rgb(175, 178, 188)
+local Themes = {
+	Original = { rgb(180, 185, 198), rgb(80, 85, 98) },
+	Christmas = { rgb(255, 92, 92), rgb(30, 140, 85) },
+	Aurora = { rgb(95, 240, 200), rgb(75, 90, 200) },
+	Sakura = { rgb(255, 160, 200), rgb(140, 80, 170) },
+	Sunset = { rgb(255, 195, 95), rgb(200, 65, 90) },
+}
+
+local function new(class, props, parent)
+	local o = Instance.new(class)
+	if o:IsA("GuiObject") then o.BorderSizePixel = 0 end
+	if o:IsA("GuiButton") then o.AutoButtonColor = false end
+	if o:IsA("TextLabel") or o:IsA("TextButton") then
+		o.Font, o.TextColor3, o.TextSize, o.Text = Enum.Font.GothamBold, WHITE, 13, ""
+	end
+	for k, v in props do o[k] = v end
+	o.Parent = parent
+	return o
+end
+local function corner(o, r) new("UICorner", { CornerRadius = UDim.new(0, r or 10) }, o) end
+local function stroke(o, t) new("UIStroke", { Color = WHITE, Transparency = t or 0.86, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, o) end
+local function tween(o, t, props) TweenService:Create(o, TweenInfo.new(t, Enum.EasingStyle.Quint), props):Play() end
+local function pad(o, n)
+	new("UIPadding", { PaddingTop = UDim.new(0, n), PaddingBottom = UDim.new(0, n), PaddingLeft = UDim.new(0, n), PaddingRight = UDim.new(0, n) }, o)
+end
+local function list(o, gap, dir)
+	return new("UIListLayout", { Padding = UDim.new(0, gap), SortOrder = Enum.SortOrder.LayoutOrder, FillDirection = dir or Enum.FillDirection.Vertical }, o)
+end
+local function press(btn)
+	local s = new("UIScale", {}, btn)
+	btn.MouseButton1Down:Connect(function() tween(s, 0.1, { Scale = 0.94 }) end)
+	local function up() tween(s, 0.2, { Scale = 1 }) end
+	btn.MouseButton1Up:Connect(up)
+	btn.MouseLeave:Connect(up)
+end
+local function icon(name, parent, size, pos)
+	local img = new("ImageLabel", { BackgroundTransparency = 1, Size = UDim2.fromOffset(size, size), Position = pos, AnchorPoint = Vector2.new(0.5, 0.5) }, parent)
+	local a = Lucide and Lucide.GetAsset(name)
+	if a and a.Url then
+		img.Image, img.ImageRectOffset, img.ImageRectSize = a.Url, a.ImageRectOffset, a.ImageRectSize
+	end
+	return img
+end
+local function isPress(i) return i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch end
+
+local Library = { Themes = Themes }
+
+function Library:CreateWindow(cfg)
+	cfg = cfg or {}
+	local Window = { Theme = cfg.Theme or "Original", Flags = {} }
+	local conns, themed, alive = {}, {}, true
+	local function connect(sig, fn) table.insert(conns, sig:Connect(fn)) end
+	local function onTheme(fn) table.insert(themed, fn); fn(Themes[Window.Theme]) end
+	local function gradient(o)
+		local g = new("UIGradient", { Rotation = 25 }, o)
+		onTheme(function(t) g.Color = ColorSequence.new(t[1], t[2]) end)
+		return g
+	end
+
+	local gui = new("ScreenGui", { Name = "GenerousUI", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, nil)
+	gui.Parent = (gethui and gethui()) or Players.LocalPlayer:WaitForChild("PlayerGui")
+
+	local vp = workspace.CurrentCamera.ViewportSize
+	local scale = math.min(1, (vp.X - 20) / 760, (vp.Y - 40) / 480)
+	local size = Vector2.new(760, 480)
+
+	local main = new("Frame", { Size = UDim2.fromOffset(size.X, size.Y), Position = UDim2.new(0.5, -size.X * scale / 2, 0.5, -size.Y * scale / 2), BackgroundColor3 = rgb(17, 18, 21), BackgroundTransparency = 0.08, ClipsDescendants = true }, gui)
+	new("UIScale", { Scale = scale }, main)
+	corner(main, 18); stroke(main, 0.8)
+	new("UIGradient", { Rotation = 90, Color = ColorSequence.new(rgb(255, 255, 255), rgb(150, 150, 160)) }, main)
+
+	local header = new("Frame", { Size = UDim2.new(1, 0, 0, 52), BackgroundTransparency = 1, Active = true }, main)
+	local title = new("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 0), Size = UDim2.new(1, -240, 1, 0), Text = cfg.Title or "Generous Hub", TextSize = 19, TextXAlignment = Enum.TextXAlignment.Left }, header)
+	gradient(title)
+
+	local function headButton(x, w)
+		local b = new("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, x, 0.5, 0), Size = UDim2.fromOffset(w, 32), BackgroundColor3 = rgb(40, 42, 48) }, header)
+		corner(b); stroke(b); press(b)
+		return b
+	end
+	local closeBtn, miniBtn, themeBtn = headButton(-12, 32), headButton(-50, 32), headButton(-88, 120)
+	icon("x", closeBtn, 16, UDim2.fromScale(0.5, 0.5))
+	icon("minus", miniBtn, 16, UDim2.fromScale(0.5, 0.5))
+
+	local body = new("Frame", { Position = UDim2.fromOffset(0, 52), Size = UDim2.new(1, 0, 1, -52), BackgroundTransparency = 1 }, main)
+	local side = new("ScrollingFrame", { Position = UDim2.fromOffset(8, 0), Size = UDim2.new(0, 72, 1, -10), BackgroundTransparency = 1, ScrollBarThickness = 0, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new() }, body)
+	list(side, 6); pad(side, 2)
+	local pages = new("Frame", { Position = UDim2.fromOffset(86, 0), Size = UDim2.new(1, -96, 1, -18), BackgroundTransparency = 1, ClipsDescendants = true }, body)
+
+	-- tema + salju
+	local snow = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 20 }, main)
+	function Window:SetTheme(name)
+		if not Themes[name] then return end
+		Window.Theme = name
+		themeBtn.Text = name
+		for _, fn in themed do fn(Themes[name]) end
+		snow:ClearAllChildren()
+		if name ~= "Christmas" then return end
+		for _ = 1, 30 do
+			local d = math.random(3, 6)
+			local f = new("Frame", { Size = UDim2.fromOffset(d, d), Position = UDim2.new(math.random(), 0, -0.05, 0), BackgroundColor3 = WHITE, BackgroundTransparency = 0.25 }, snow)
+			corner(f, d)
+			TweenService:Create(f, TweenInfo.new(math.random(50, 100) / 10, Enum.EasingStyle.Linear, Enum.EasingDirection.In, -1, false, math.random() * 5), { Position = UDim2.new(f.Position.X.Scale + 0.05, 0, 1.05, 0) }):Play()
+		end
+	end
+	themeBtn.Activated:Connect(function()
+		local order = { "Original", "Christmas", "Aurora", "Sakura", "Sunset" }
+		Window:SetTheme(order[table.find(order, Window.Theme) % #order + 1])
+	end)
+
+	-- drag + resize
+	local grip = new("TextButton", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -2, 1, -2), Size = UDim2.fromOffset(26, 26), BackgroundTransparency = 1, ZIndex = 25 }, main)
+	icon("move-diagonal-2", grip, 16, UDim2.fromScale(0.5, 0.5)).ZIndex = 26
+	local mode, start, origin, minimized
+	local function begin(kind)
+		return function(i)
+			if not isPress(i) then return end
+			mode, start, origin = kind, i.Position, kind == "drag" and main.Position or size
+		end
+	end
+	header.InputBegan:Connect(begin("drag"))
+	grip.InputBegan:Connect(begin("size"))
+	connect(UIS.InputChanged, function(i)
+		if not mode or (i.UserInputType ~= Enum.UserInputType.MouseMovement and i.UserInputType ~= Enum.UserInputType.Touch) then return end
+		local d = i.Position - start
+		if mode == "drag" then
+			main.Position = origin + UDim2.fromOffset(d.X, d.Y)
+		else
+			size = Vector2.new(math.clamp(origin.X + d.X / scale, 560, 900), math.clamp(origin.Y + d.Y / scale, 320, 600))
+			main.Size = UDim2.fromOffset(size.X, size.Y)
+		end
+	end)
+	connect(UIS.InputEnded, function(i) if isPress(i) then mode = nil end end)
+
+	miniBtn.Activated:Connect(function()
+		minimized = not minimized
+		grip.Visible = not minimized
+		tween(main, 0.3, { Size = UDim2.fromOffset(size.X, minimized and 52 or size.Y) })
+	end)
+	function Window:Destroy()
+		alive = false
+		for _, c in conns do c:Disconnect() end
+		gui:Destroy()
+	end
+	closeBtn.Activated:Connect(function() Window:Destroy() end)
+	connect(UIS.InputBegan, function(i, gpe)
+		if not gpe and i.KeyCode == (cfg.ToggleKey or Enum.KeyCode.RightControl) then gui.Enabled = not gui.Enabled end
+	end)
+
+	local tabs = {}
+	function Window:AddTab(name, iconName)
+		local Tab = {}
+		local btn = new("TextButton", { Size = UDim2.new(1, 0, 0, 56), BackgroundColor3 = rgb(36, 38, 44) }, side)
+		corner(btn, 14); press(btn)
+		local g = gradient(btn)
+		icon(iconName or "circle", btn, 20, UDim2.new(0.5, 0, 0, 20))
+		new("TextLabel", { BackgroundTransparency = 1, Position = UDim2.new(0, 0, 1, -22), Size = UDim2.new(1, 0, 0, 16), Text = name, TextSize = 10, TextStrokeTransparency = 0.6 }, btn)
+
+		local page = new("ScrollingFrame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ScrollBarThickness = 3, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Visible = false }, pages)
+		list(page, 8); pad(page, 2)
+		local statRow = new("Frame", { Size = UDim2.new(1, -6, 0, 58), BackgroundTransparency = 1, Visible = false, LayoutOrder = 1 }, page)
+		list(statRow, 8, Enum.FillDirection.Horizontal).HorizontalFlex = Enum.UIFlexAlignment.Fill
+		local cols = new("Frame", { Size = UDim2.new(1, -6, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 2 }, page)
+		local function column(x)
+			local c = new("Frame", { Position = UDim2.new(x, x > 0 and 4 or 0, 0, 0), Size = UDim2.new(0.5, -4, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, cols)
+			list(c, 8)
+			return c
+		end
+		local left, right = column(0), column(0.5)
+
+		local function select()
+			for _, t in tabs do t.page.Visible, t.g.Enabled, t.btn.BackgroundColor3 = false, false, rgb(36, 38, 44) end
+			page.Visible, g.Enabled, btn.BackgroundColor3 = true, true, WHITE
+			page.Position = UDim2.fromOffset(0, 14)
+			tween(page, 0.3, { Position = UDim2.new() })
+		end
+		table.insert(tabs, { page = page, g = g, btn = btn })
+		g.Enabled = false
+		btn.Activated:Connect(select)
+		if #tabs == 1 then select() end
+
+		-- live stat: getter dipanggil tiap 1 detik
+		function Tab:AddStat(label, getter)
+			statRow.Visible = true
+			local c = new("Frame", { Size = UDim2.new(0, 0, 1, 0), BackgroundColor3 = rgb(34, 36, 42) }, statRow)
+			corner(c, 14); stroke(c); pad(c, 8)
+			new("TextLabel", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 14), Text = label, TextSize = 11, TextColor3 = DIM, TextXAlignment = Enum.TextXAlignment.Left }, c)
+			local val = new("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 16), Size = UDim2.new(1, 0, 0, 26), Text = "-", TextSize = 22, TextXAlignment = Enum.TextXAlignment.Left }, c)
+			gradient(val)
+			task.spawn(function()
+				while alive do
+					local ok, v = pcall(getter)
+					val.Text = ok and tostring(v) or "-"
+					task.wait(1)
+				end
+			end)
+		end
+
+		function Tab:AddCard(cardTitle, sideName)
+			local Card = {}
+			local card = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = rgb(34, 36, 42), BackgroundTransparency = 0.1 }, sideName == "Right" and right or left)
+			corner(card, 14); stroke(card); pad(card, 10); list(card, 6)
+			new("TextLabel", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 18), Text = cardTitle, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left }, card)
+
+			local function row(h, class)
+				return new(class or "Frame", { Size = UDim2.new(1, 0, 0, h), BackgroundTransparency = 1 }, card)
+			end
+			local function label(parent, text, h)
+				return new("TextLabel", { BackgroundTransparency = 1, Size = UDim2.new(1, -48, 0, h), Text = text, TextXAlignment = Enum.TextXAlignment.Left }, parent)
+			end
+			local function fire(cb, v) if cb then task.spawn(cb, v) end end
+
+			function Card:AddButton(text, cb)
+				local b = new("TextButton", { Size = UDim2.new(1, 0, 0, 32), BackgroundColor3 = rgb(50, 52, 60), Text = text }, card)
+				corner(b); stroke(b); press(b)
+				b.Activated:Connect(function() fire(cb) end)
+			end
+
+			function Card:AddToggle(flag, text, default, cb)
+				local r = row(32, "TextButton")
+				label(r, text, 32)
+				local track = new("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(1, 0.5), Size = UDim2.fromOffset(42, 24) }, r)
+				corner(track, 12)
+				local g = gradient(track)
+				local knob = new("Frame", { Size = UDim2.fromOffset(18, 18), BackgroundColor3 = WHITE }, track)
+				corner(knob, 9); stroke(knob, 0.3)
+				local function set(v, silent)
+					Window.Flags[flag] = v
+					g.Enabled = v
+					track.BackgroundColor3 = v and WHITE or rgb(12, 13, 15)
+					tween(knob, 0.2, { Position = UDim2.fromOffset(v and 21 or 3, 3) })
+					if not silent then fire(cb, v) end
+				end
+				r.Activated:Connect(function() set(not Window.Flags[flag]) end)
+				set(default == true, true)
+				return { Set = set }
+			end
+
+			function Card:AddSlider(flag, text, min, max, default, cb)
+				local r = row(38)
+				label(r, text, 18)
+				local val = new("TextLabel", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 18), TextXAlignment = Enum.TextXAlignment.Right }, r)
+				local hit = new("TextButton", { Position = UDim2.fromOffset(0, 18), Size = UDim2.new(1, 0, 0, 20), BackgroundTransparency = 1 }, r)
+				local bar = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.new(1, 0, 0, 8), BackgroundColor3 = rgb(12, 13, 15) }, hit)
+				corner(bar, 4)
+				local fill = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = WHITE }, bar)
+				corner(fill, 4); gradient(fill)
+				local function set(v, silent)
+					v = math.clamp(math.floor(v + 0.5), min, max)
+					local changed = Window.Flags[flag] ~= v
+					Window.Flags[flag] = v
+					val.Text = tostring(v)
+					tween(fill, 0.1, { Size = UDim2.fromScale((v - min) / (max - min), 1) })
+					if changed and not silent then fire(cb, v) end
+				end
+				local dragging
+				local function at(i) set(min + (max - min) * math.clamp((i.Position.X - bar.AbsolutePosition.X) / bar.AbsoluteSize.X, 0, 1)) end
+				hit.InputBegan:Connect(function(i)
+					if isPress(i) then dragging = true; page.ScrollingEnabled = false; at(i) end
+				end)
+				connect(UIS.InputChanged, function(i)
+					if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then at(i) end
+				end)
+				connect(UIS.InputEnded, function(i)
+					if dragging and isPress(i) then dragging = false; page.ScrollingEnabled = true end
+				end)
+				set(default or min, true)
+				return { Set = set }
+			end
+
+			-- multi = true: kotak ceklis banyak pilihan, value berupa { [nama] = true }
+			function Card:AddDropdown(flag, text, options, default, multi, cb)
+				local head = new("TextButton", { Size = UDim2.new(1, 0, 0, 32), BackgroundColor3 = rgb(14, 15, 18) }, card)
+				corner(head); stroke(head); press(head)
+				local shown = label(head, "", 32)
+				shown.Position, shown.TextSize, shown.TextTruncate = UDim2.fromOffset(10, 0), 12, Enum.TextTruncate.AtEnd
+				local arrow = icon("chevron-down", head, 16, UDim2.new(1, -16, 0.5, 0))
+				local holder = new("Frame", { Size = UDim2.new(1, 0, 0, 0), BackgroundTransparency = 1, ClipsDescendants = true, Visible = false }, card)
+				list(holder, 2)
+				local selected, boxes, open = {}, {}, false
+				for _, v in (multi and (default or {}) or { default or options[1] }) do selected[v] = true end
+				local function value()
+					if multi then return table.clone(selected) end
+					return (next(selected))
+				end
+				local function refresh()
+					local names = {}
+					for _, o in options do
+						local on = selected[o] == true
+						if on then table.insert(names, o) end
+						boxes[o].g.Enabled = on
+						boxes[o].box.BackgroundColor3 = on and WHITE or rgb(14, 15, 18)
+						boxes[o].check.Visible = on
+					end
+					shown.Text = text .. ": " .. (#names > 0 and table.concat(names, ", ") or "-")
+					Window.Flags[flag] = value()
+				end
+				for _, o in options do
+					local r = new("TextButton", { Size = UDim2.new(1, 0, 0, 28), BackgroundTransparency = 1 }, holder)
+					local box = new("Frame", { Position = UDim2.fromOffset(4, 5), Size = UDim2.fromOffset(18, 18) }, r)
+					corner(box, 5); stroke(box, 0.6)
+					local check = icon("check", box, 13, UDim2.fromScale(0.5, 0.5))
+					label(r, o, 28).Position = UDim2.fromOffset(30, 0)
+					boxes[o] = { box = box, g = gradient(box), check = check }
+					r.Activated:Connect(function()
+						if multi then
+							selected[o] = not selected[o] or nil
+						else
+							table.clear(selected)
+							selected[o] = true
+						end
+						refresh()
+						fire(cb, value())
+					end)
+				end
+				head.Activated:Connect(function()
+					open = not open
+					if open then holder.Visible = true end
+					tween(arrow, 0.2, { Rotation = open and 180 or 0 })
+					tween(holder, 0.25, { Size = UDim2.new(1, 0, 0, open and #options * 30 or 0) })
+					if not open then
+						task.delay(0.26, function() if not open then holder.Visible = false end end)
+					end
+				end)
+				refresh()
+			end
+
+			return Card
+		end
+		return Tab
+	end
+
+	Window:SetTheme(Window.Theme)
+	return Window
+end
+
 local TextService = game:GetService("TextService")
 local notifHolder
 
@@ -98,3 +445,5 @@ function Library:Notify(cfg)
 		slot:Destroy()
 	end)
 end
+
+return Library
