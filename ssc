@@ -398,7 +398,7 @@ function Library:Notify(cfg)
 	local width = textW + 68
 	local height = math.max(48, t1.Y + t2.Y + 20)
 
-	local slot = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(width, height), LayoutOrder = math.floor(os.clock() * 100) }, notifHolder)
+	local slot = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(width, height + 26), LayoutOrder = math.floor(os.clock() * 100) }, notifHolder)
 	local hidden = mobile and UDim2.fromOffset(0, -height - 60) or UDim2.fromOffset(width + 40, 0)
 	local card = make("Frame", { Position = hidden, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(27, 29, 34), BorderSizePixel = 0, ClipsDescendants = true }, slot)
 	round(card, 14)
@@ -407,7 +407,7 @@ function Library:Notify(cfg)
 	local kind = cfg.Type or "info"
 	local color = kind == "success" and Color3.fromRGB(75, 227, 160) or kind == "error" and Color3.fromRGB(255, 92, 122) or Color3.fromRGB(120, 170, 255)
 
-	local icon = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 28, 0.5, 0), Size = UDim2.fromOffset(32, 32), BackgroundTransparency = 1 }, card)
+	local icon = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(28, height / 2), Size = UDim2.fromOffset(32, 32), BackgroundTransparency = 1 }, card)
 	round(icon, 16)
 	make("UIStroke", { Color = color, Thickness = 3 }, icon)
 	local scale = make("UIScale", { Scale = 0 }, icon)
@@ -436,8 +436,25 @@ function Library:Notify(cfg)
 	label(text, top + t1.Y, t2.Y, textSize, Enum.Font.GothamMedium, Color3.fromRGB(190, 193, 204))
 
 	local duration = cfg.Duration or 3
-	local bar = make("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 3), BackgroundColor3 = color, BorderSizePixel = 0 }, card)
-	anim(bar, duration, { Size = UDim2.new(0, 0, 0, 3) }, Enum.EasingStyle.Linear)
+	local bar = make("Frame", { Position = UDim2.fromOffset(8, height), Size = UDim2.new(1, -16, 0, 18), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0 }, card)
+	round(bar, 9)
+	local fill = make("UIGradient", {}, bar)
+	local percent = make("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(8, 0), Size = UDim2.new(1, -8, 1, 0), Font = Enum.Font.GothamBold, TextSize = 12, TextColor3 = Color3.new(1, 1, 1), TextStrokeTransparency = 0.5, TextXAlignment = Enum.TextXAlignment.Left }, bar)
+	local dark = color:Lerp(Color3.new(0, 0, 0), 0.45)
+	local startTime = os.clock()
+	local conn
+	local function step()
+		local p = math.clamp((os.clock() - startTime) / duration, 0, 1)
+		local edge = math.clamp(p, 0.001, 0.998)
+		fill.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, color), ColorSequenceKeypoint.new(edge, color),
+			ColorSequenceKeypoint.new(edge + 0.001, dark), ColorSequenceKeypoint.new(1, dark),
+		})
+		percent.Text = math.floor(p * 100) .. "%"
+		if p >= 1 and conn then conn:Disconnect() end
+	end
+	conn = game:GetService("RunService").Heartbeat:Connect(step)
+	step()
 
 	anim(card, 0.5, { Position = UDim2.new() }, Enum.EasingStyle.Back)
 	task.delay(duration, function()
